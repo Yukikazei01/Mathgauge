@@ -1,12 +1,15 @@
-"""FastAPI application entrypoint for the MathGauge data foundation."""
+"""FastAPI application entrypoint for MathGauge quiz APIs."""
 
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from sqlalchemy import text
 
+from app.api.v1.router import api_router
 from app.core.config import get_settings
-from app.db.session import Base, engine
+from app.core.errors import AppError, app_error_handler
+from app.db.seed import seed_demo_data
+from app.db.session import AsyncSessionLocal, Base, engine
 import app.models  # noqa: F401 — register ORM mappers
 
 
@@ -19,24 +22,29 @@ async def init_db() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Boot database schema on startup; dispose the engine on shutdown."""
+    """Boot schema, seed demo teacher/items, then dispose engine on shutdown."""
     await init_db()
+    async with AsyncSessionLocal() as session:
+        await seed_demo_data(session)
+        await session.commit()
     yield
     await engine.dispose()
 
 
 def create_app() -> FastAPI:
-    """Build a minimal FastAPI app that exposes health for the data foundation."""
+    """Build the FastAPI app with quiz create/join/submit routes."""
     settings = get_settings()
     application = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
         description=(
-            "MathGauge backend data foundation: PostgreSQL 16 + pgvector models "
-            "for Quizizz-style room-code sessions."
+            "MathGauge API: Quizizz-style room codes, dual-input submissions, "
+            "and numerical verification for Grades 4–6."
         ),
         lifespan=lifespan,
     )
+    application.add_exception_handler(AppError, app_error_handler)
+    application.include_router(api_router)
 
     @application.get("/health")
     async def health() -> dict[str, str]:

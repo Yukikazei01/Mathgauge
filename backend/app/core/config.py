@@ -15,6 +15,11 @@ class Settings(BaseSettings):
     debug: bool = False
     database_url: str = "postgresql+asyncpg://mathgauge:mathgauge@localhost:5432/mathgauge"
 
+    # Default number of items auto-pulled into a new quiz room.
+    default_quiz_item_count: int = 5
+    # Absolute tolerance for floating-point numerical comparison.
+    numerical_abs_tolerance: float = 0.01
+
 
 @lru_cache
 def get_settings() -> Settings:
