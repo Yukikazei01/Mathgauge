@@ -1,6 +1,9 @@
+/** Form field primitives (input, textarea, label) shared across Assess / Teacher. */
+
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
+/** Single-line text input with MathGauge border/focus styling. */
 export const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
   ({ className, type, ...props }, ref) => (
     <input
@@ -16,6 +19,7 @@ export const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"in
 );
 Input.displayName = "Input";
 
+/** Multi-line explanation field for dual-input submissions. */
 export const Textarea = React.forwardRef<HTMLTextAreaElement, React.ComponentProps<"textarea">>(
   ({ className, ...props }, ref) => (
     <textarea
@@ -30,6 +34,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, React.ComponentPro
 );
 Textarea.displayName = "Textarea";
 
+/** Accessible label paired with form controls. */
 export function Label({ className, ...props }: React.ComponentProps<"label">) {
   return (
     <label

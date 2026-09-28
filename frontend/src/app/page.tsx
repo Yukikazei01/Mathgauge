@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
+/** Landing page: brand-first hero plus a three-step “how it works” section. */
 export default function HomePage() {
   return (
     <div>

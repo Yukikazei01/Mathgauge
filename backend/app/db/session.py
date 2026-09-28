@@ -1,3 +1,5 @@
+"""Async SQLAlchemy engine, session factory, and FastAPI dependency."""
+
 from collections.abc import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -7,6 +9,8 @@ from app.core.config import get_settings
 
 
 class Base(DeclarativeBase):
+    """Declarative base for all MathGauge ORM models."""
+
     pass
 
 
@@ -26,6 +30,7 @@ AsyncSessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_co
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    """Yield a request-scoped DB session; commit on success, rollback on error."""
     async with AsyncSessionLocal() as session:
         try:
             yield session

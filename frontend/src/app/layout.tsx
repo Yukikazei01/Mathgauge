@@ -21,6 +21,7 @@ export const metadata: Metadata = {
     "AI-assisted dual-input math diagnosis for Philippine public elementary learners (Grades 4–6).",
 };
 
+/** Root layout: fonts, site chrome (brand + nav), and page shell. */
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">

@@ -49,6 +49,8 @@ PROCESS_CUES = {
 
 @dataclass
 class ReasoningResult:
+    """Structured output of the reasoning-quality classifier."""
+
     quality: int
     label: str
     confidence: float
@@ -56,10 +58,12 @@ class ReasoningResult:
 
 
 def _tokenize(text: str) -> list[str]:
+    """Split learner text into lowercase alphanumeric tokens (EN/FIL-friendly)."""
     return re.findall(r"[a-zA-ZÀ-ÿ0-9/\.\-]+", text.lower())
 
 
 def detect_language(text: str) -> str:
+    """Guess explanation language as en, fil, taglish, or unknown via cue-word counts."""
     tokens = set(_tokenize(text))
     fil_hits = len(tokens & {"dahil", "kasi", "kaya", "po", "ang", "ng", "mga", "sa", "ito", "yan", "para"})
     en_hits = len(tokens & {"the", "and", "because", "then", "first", "of", "to", "is", "are"})
@@ -73,7 +77,7 @@ def detect_language(text: str) -> str:
 
 
 def embed_text(text: str) -> list[float]:
-    """Produce a unit-normalized 768-d embedding.
+    """Produce a unit-normalized 768-d embedding for misconception similarity.
 
     Heuristic mode uses feature hashing so cosine similarity is meaningful
     without downloading sentence-transformers. Swap for SBERT when ai_mode=transformers.
@@ -108,6 +112,7 @@ def embed_text(text: str) -> list[float]:
 
 
 def _embed_sbert(text: str) -> list[float]:
+    """Encode text with multilingual SBERT; fall back to hashing if models are missing."""
     try:
         from sentence_transformers import SentenceTransformer  # type: ignore
 
@@ -127,6 +132,7 @@ def _heuristic_reasoning(
     rubric_keywords: list[str] | None,
     language: str,
 ) -> ReasoningResult:
+    """Score reasoning quality with cue/rubric heuristics (demo stand-in for XLM-R)."""
     tokens = _tokenize(explanation)
     token_set = set(tokens)
     rubric = {k.lower() for k in (rubric_keywords or [])}
@@ -178,6 +184,7 @@ def classify_reasoning(
     numerical_correct: bool,
     rubric_keywords: list[str] | None = None,
 ) -> ReasoningResult:
+    """Classify explanation as Flawed (0), Partial (1), or Sound (2)."""
     language = detect_language(explanation)
     settings = get_settings()
 
@@ -193,7 +200,7 @@ def _classify_xlmr(
     rubric_keywords: list[str] | None,
     language: str,
 ) -> ReasoningResult:
-    """Hook for fine-tuned XLM-RoBERTa (0 Flawed / 1 Partial / 2 Sound)."""
+    """Run fine-tuned XLM-RoBERTa when available; otherwise use heuristics."""
     try:
         from transformers import AutoModelForSequenceClassification, AutoTokenizer  # type: ignore
         import torch  # type: ignore
@@ -217,6 +224,7 @@ def _classify_xlmr(
 
 
 def cosine_similarity(a: list[float], b: list[float]) -> float:
+    """Return cosine similarity in [0, 1]-ish range for equal-length vectors (0 if invalid)."""
     if not a or not b or len(a) != len(b):
         return 0.0
     va = np.asarray(a, dtype=np.float64)
@@ -228,5 +236,6 @@ def cosine_similarity(a: list[float], b: list[float]) -> float:
 
 
 def combine_overall_score(numerical_score: float, reasoning_quality: int) -> float:
+    """Blend numerical score (55%) with normalized reasoning quality (45%)."""
     reasoning_norm = reasoning_quality / 2.0
     return round(0.55 * numerical_score + 0.45 * reasoning_norm, 4)

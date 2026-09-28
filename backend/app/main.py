@@ -1,3 +1,5 @@
+"""FastAPI application factory and lifespan bootstrapping."""
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -13,6 +15,7 @@ import app.models  # noqa: F401 — register models
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    """Create tables, seed demo curriculum data, then dispose the engine on shutdown."""
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     async with AsyncSessionLocal() as session:
@@ -23,6 +26,7 @@ async def lifespan(_: FastAPI):
 
 
 def create_app() -> FastAPI:
+    """Build the MathGauge API with CORS, error handlers, and versioned routes."""
     settings = get_settings()
     app = FastAPI(
         title=settings.app_name,

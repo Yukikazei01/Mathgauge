@@ -12,6 +12,7 @@ from app.schemas.assessment import CompetencyProfileOut, DiagnosticRecommendatio
 
 
 async def build_learner_diagnostic(session: AsyncSession, learner_id: str) -> DiagnosticRecommendationOut:
+    """Assemble topic profiles, priority weak topics, and a teacher summary for one learner."""
     learner = await session.get(Learner, learner_id)
     if not learner:
         raise AppError(404, "not_found", "Learner not found.", "LEARNER_NOT_FOUND")
@@ -26,7 +27,6 @@ async def build_learner_diagnostic(session: AsyncSession, learner_id: str) -> Di
 
     profile_out: list[CompetencyProfileOut] = []
     priority: list[str] = []
-    weak_bits: list[str] = []
 
     for p in profiles:
         topic_out = TopicOut.model_validate(p.topic) if p.topic else None
@@ -48,7 +48,6 @@ async def build_learner_diagnostic(session: AsyncSession, learner_id: str) -> Di
         )
         if p.competency_level in {"Beginning", "Emerging"} and topic_out:
             priority.append(topic_out.name)
-            weak_bits.append(f"{topic_out.name} ({p.competency_level})")
 
     if not profiles:
         summary = (

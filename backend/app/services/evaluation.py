@@ -22,6 +22,7 @@ COMPETENCY_BANDS = [
 
 
 def _band(score: float) -> str:
+    """Map an overall score in [0, 1] to a competency band label."""
     for threshold, label in COMPETENCY_BANDS:
         if score >= threshold:
             return label
@@ -29,6 +30,7 @@ def _band(score: float) -> str:
 
 
 def _recommendation(level: str, misconceptions: list[dict], topic_name: str) -> str:
+    """Compose a short teacher-facing reteach / enrichment recommendation."""
     if level in {"Proficient"}:
         return f"Maintain practice on {topic_name}; introduce enrichment / multi-step items."
     if misconceptions:
@@ -41,6 +43,7 @@ def _recommendation(level: str, misconceptions: list[dict], topic_name: str) -> 
 
 
 async def evaluate_submission(session: AsyncSession, payload: SubmissionCreate) -> Submission:
+    """Run dual-input diagnosis and persist a scored Submission plus profile update."""
     learner = await session.get(Learner, payload.learner_id)
     if not learner:
         raise AppError(404, "not_found", "Learner not found.", "LEARNER_NOT_FOUND")
@@ -151,6 +154,7 @@ async def update_competency_profile(
     tagged: list[dict],
     topic_name: str,
 ) -> CompetencyProfile:
+    """Create or roll average a learner×topic competency profile after each submission."""
     result = await session.execute(
         select(CompetencyProfile).where(
             CompetencyProfile.learner_id == learner_id,
@@ -179,7 +183,11 @@ async def update_competency_profile(
         profile.avg_overall_score = round((profile.avg_overall_score * n + overall_score) / (n + 1), 4)
 
         # Merge misconception frequency by code
-        freq: dict[str, dict] = {m["code"]: {**m, "count": m.get("count", 1)} for m in (profile.common_misconceptions or []) if "code" in m}
+        freq: dict[str, dict] = {
+            m["code"]: {**m, "count": m.get("count", 1)}
+            for m in (profile.common_misconceptions or [])
+            if "code" in m
+        }
         for t in tagged:
             code = t["code"]
             if code in freq:
@@ -187,9 +195,13 @@ async def update_competency_profile(
                 freq[code]["similarity"] = max(freq[code].get("similarity", 0), t.get("similarity", 0))
             else:
                 freq[code] = {**t, "count": 1}
-        profile.common_misconceptions = sorted(freq.values(), key=lambda m: m.get("count", 0), reverse=True)[:5]
+        profile.common_misconceptions = sorted(
+            freq.values(), key=lambda m: m.get("count", 0), reverse=True
+        )[:5]
 
     profile.competency_level = _band(profile.avg_overall_score)
-    profile.recommendation = _recommendation(profile.competency_level, profile.common_misconceptions or [], topic_name)
+    profile.recommendation = _recommendation(
+        profile.competency_level, profile.common_misconceptions or [], topic_name
+    )
     await session.flush()
     return profile

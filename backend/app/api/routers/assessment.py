@@ -1,11 +1,15 @@
+"""HTTP routes for health, curriculum, learners, submissions, and diagnostics."""
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
+from sqlalchemy import select as sa_select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import get_settings
+from app.core.errors import AppError
 from app.db.session import get_db
-from app.models.entities import AssessmentItem, Learner, Submission, Topic
+from app.models.entities import AssessmentItem, CompetencyProfile, Learner, Submission, Topic
 from app.schemas.assessment import (
     AssessmentItemOut,
     AssessmentItemPublic,
@@ -21,14 +25,13 @@ from app.schemas.assessment import (
 )
 from app.services.diagnostics import build_learner_diagnostic
 from app.services.evaluation import evaluate_submission
-from sqlalchemy import select as sa_select
-from app.models.entities import CompetencyProfile
 
 router = APIRouter()
 
 
 @router.get("/health", response_model=HealthOut)
 async def health() -> HealthOut:
+    """Return service status plus active AI mode and database backend."""
     settings = get_settings()
     db_kind = "postgresql+pgvector" if settings.is_postgres else "sqlite-demo"
     return HealthOut(
@@ -42,12 +45,14 @@ async def health() -> HealthOut:
 
 @router.get("/topics", response_model=list[TopicOut])
 async def list_topics(db: AsyncSession = Depends(get_db)) -> list[Topic]:
+    """List curriculum topics ordered by grade then name."""
     result = await db.execute(select(Topic).order_by(Topic.grade_level, Topic.name))
     return list(result.scalars().all())
 
 
 @router.get("/items", response_model=list[AssessmentItemPublic])
 async def list_items(db: AsyncSession = Depends(get_db)) -> list[AssessmentItemPublic]:
+    """List assessment items without exposing expected answers."""
     result = await db.execute(
         select(AssessmentItem).options(selectinload(AssessmentItem.topic)).order_by(AssessmentItem.difficulty)
     )
@@ -69,13 +74,12 @@ async def list_items(db: AsyncSession = Depends(get_db)) -> list[AssessmentItemP
 
 @router.get("/items/{item_id}", response_model=AssessmentItemPublic)
 async def get_item(item_id: str, db: AsyncSession = Depends(get_db)) -> AssessmentItemPublic:
+    """Fetch one public assessment item by id (404 if missing)."""
     result = await db.execute(
         select(AssessmentItem).where(AssessmentItem.id == item_id).options(selectinload(AssessmentItem.topic))
     )
     item = result.scalar_one_or_none()
     if not item:
-        from app.core.errors import AppError
-
         raise AppError(404, "not_found", "Assessment item not found.", "ITEM_NOT_FOUND")
     return AssessmentItemPublic(
         id=item.id,
@@ -91,12 +95,14 @@ async def get_item(item_id: str, db: AsyncSession = Depends(get_db)) -> Assessme
 
 @router.get("/learners", response_model=list[LearnerOut])
 async def list_learners(db: AsyncSession = Depends(get_db)) -> list[Learner]:
+    """List demo / registered learners alphabetically."""
     result = await db.execute(select(Learner).order_by(Learner.display_name))
     return list(result.scalars().all())
 
 
 @router.post("/learners", response_model=LearnerOut, status_code=201)
 async def create_learner(payload: LearnerCreate, db: AsyncSession = Depends(get_db)) -> Learner:
+    """Register a new learner (Grades 4–6) for assessment."""
     learner = Learner(**payload.model_dump())
     db.add(learner)
     await db.flush()
@@ -106,6 +112,7 @@ async def create_learner(payload: LearnerCreate, db: AsyncSession = Depends(get_
 
 @router.post("/submissions", response_model=SubmissionOut, status_code=201)
 async def create_submission(payload: SubmissionCreate, db: AsyncSession = Depends(get_db)) -> Submission:
+    """Accept dual-input (numerical + explanation) and return the diagnostic result."""
     return await evaluate_submission(db, payload)
 
 
@@ -115,6 +122,7 @@ async def list_submissions(
     limit: int = 50,
     db: AsyncSession = Depends(get_db),
 ) -> list[Submission]:
+    """List recent submissions, optionally filtered by learner."""
     stmt = select(Submission).order_by(Submission.created_at.desc()).limit(min(limit, 200))
     if learner_id:
         stmt = stmt.where(Submission.learner_id == learner_id)
@@ -124,6 +132,7 @@ async def list_submissions(
 
 @router.get("/submissions/{submission_id}", response_model=SubmissionDetailOut)
 async def get_submission(submission_id: str, db: AsyncSession = Depends(get_db)) -> SubmissionDetailOut:
+    """Return one submission with nested learner and item details."""
     result = await db.execute(
         select(Submission)
         .where(Submission.id == submission_id)
@@ -134,8 +143,6 @@ async def get_submission(submission_id: str, db: AsyncSession = Depends(get_db))
     )
     sub = result.scalar_one_or_none()
     if not sub:
-        from app.core.errors import AppError
-
         raise AppError(404, "not_found", "Submission not found.", "SUBMISSION_NOT_FOUND")
 
     item_out = None
@@ -173,6 +180,7 @@ async def get_submission(submission_id: str, db: AsyncSession = Depends(get_db))
 
 @router.get("/learners/{learner_id}/profiles", response_model=list[CompetencyProfileOut])
 async def learner_profiles(learner_id: str, db: AsyncSession = Depends(get_db)) -> list[CompetencyProfileOut]:
+    """List topic competency profiles for a learner."""
     result = await db.execute(
         sa_select(CompetencyProfile)
         .where(CompetencyProfile.learner_id == learner_id)
@@ -202,4 +210,5 @@ async def learner_profiles(learner_id: str, db: AsyncSession = Depends(get_db)) 
 
 @router.get("/learners/{learner_id}/diagnostic", response_model=DiagnosticRecommendationOut)
 async def learner_diagnostic(learner_id: str, db: AsyncSession = Depends(get_db)) -> DiagnosticRecommendationOut:
+    """Return the teacher-facing diagnostic summary for one learner."""
     return await build_learner_diagnostic(db, learner_id)

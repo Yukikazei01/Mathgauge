@@ -12,6 +12,8 @@ from app.core.config import get_settings
 
 @dataclass
 class NumericalResult:
+    """Outcome of comparing a learner's numerical answer to the expected value."""
+
     correct: bool
     score: float
     parsed_student: float | None
@@ -21,6 +23,7 @@ class NumericalResult:
 
 
 def _normalize_raw(value: str) -> str:
+    """Clean raw answer text (trim, lower, strip commas/spaces, normalize operators)."""
     text = value.strip().lower().replace(",", "")
     text = text.replace("×", "*").replace("÷", "/")
     text = re.sub(r"\s+", "", text)
@@ -28,6 +31,7 @@ def _normalize_raw(value: str) -> str:
 
 
 def parse_number(value: str) -> float | None:
+    """Parse integers, decimals, fractions, and mixed numbers into a float, or None."""
     text = _normalize_raw(value)
     if not text:
         return None
@@ -60,6 +64,7 @@ def evaluate_numerical(
     expected_answer: str,
     tolerance_mode: str = "tolerant",
 ) -> NumericalResult:
+    """Score a learner numerical answer using strict equality or relative/absolute tolerance."""
     settings = get_settings()
     expected = parse_number(expected_answer)
     student = parse_number(student_answer)

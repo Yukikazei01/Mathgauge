@@ -15,6 +15,9 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/input";
 import { formatPercent } from "@/lib/utils";
 
+/**
+ * Teacher dashboard: pick a learner, load diagnostic profiles, chart competency, show recommendations.
+ */
 export default function TeacherPage() {
   const [learners, setLearners] = useState<Learner[]>([]);
   const [learnerId, setLearnerId] = useState("");
@@ -23,6 +26,7 @@ export default function TeacherPage() {
   const [loading, setLoading] = useState(true);
   const [pending, startTransition] = useTransition();
 
+  // Load learner roster for the selector
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -42,6 +46,7 @@ export default function TeacherPage() {
     };
   }, []);
 
+  /** Fetch the teacher diagnostic payload for the selected learner. */
   function loadDiagnostic() {
     if (!learnerId) return;
     setError(null);
@@ -55,6 +60,7 @@ export default function TeacherPage() {
     });
   }
 
+  // Auto-refresh when the selected learner changes
   useEffect(() => {
     if (learnerId) loadDiagnostic();
     // eslint-disable-next-line react-hooks/exhaustive-deps

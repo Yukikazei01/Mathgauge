@@ -1,9 +1,13 @@
+"""Application settings loaded from environment / .env."""
+
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    """Runtime configuration for API, database, AI mode, and scoring thresholds."""
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     app_name: str = "MathGauge"
@@ -27,13 +31,16 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
+        """Parse comma-separated CORS origins into a clean list."""
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
     @property
     def is_postgres(self) -> bool:
+        """True when DATABASE_URL points at PostgreSQL (pgvector-capable)."""
         return self.database_url.startswith("postgresql")
 
 
 @lru_cache
 def get_settings() -> Settings:
+    """Return a cached Settings singleton for the process lifetime."""
     return Settings()

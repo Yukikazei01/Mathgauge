@@ -1,3 +1,5 @@
+/** Button primitive styled for MathGauge (shadcn-style + CVA variants). */
+
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "@radix-ui/react-slot";
@@ -34,6 +36,7 @@ export interface ButtonProps
   asChild?: boolean;
 }
 
+/** Render a branded button; set `asChild` to style a child Link via Radix Slot. */
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, asChild = false, ...props }, ref) => {
     const Comp = asChild ? Slot : "button";

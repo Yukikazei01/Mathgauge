@@ -6,6 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { formatPercent } from "@/lib/utils";
 
+/**
+ * Dual-input assessment page.
+ * Loads learners/items, submits numerical + explanation, and shows diagnostic results.
+ */
 export default function AssessPage() {
   const [learners, setLearners] = useState<Learner[]>([]);
   const [items, setItems] = useState<AssessmentItem[]>([]);
@@ -18,6 +22,7 @@ export default function AssessPage() {
   const [loading, setLoading] = useState(true);
   const [pending, startTransition] = useTransition();
 
+  // Fetch roster + item bank once on mount
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -39,8 +44,10 @@ export default function AssessPage() {
     };
   }, []);
 
+  /** Currently selected item for prompt display. */
   const selectedItem = useMemo(() => items.find((i) => i.id === itemId), [items, itemId]);
 
+  /** POST dual-input submission and store the diagnostic response. */
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);

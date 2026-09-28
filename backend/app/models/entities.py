@@ -21,6 +21,7 @@ from app.db.session import Base
 
 
 def _uuid() -> str:
+    """Generate a string UUID primary key for ORM rows."""
     return str(uuid4())
 
 

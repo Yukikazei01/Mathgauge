@@ -163,6 +163,7 @@ LEARNERS = [
 
 
 async def seed_if_empty(session: AsyncSession) -> dict[str, int]:
+    """Insert demo topics, items, misconceptions, and learners when the DB is empty."""
     existing = await session.execute(select(Topic).limit(1))
     if existing.scalar_one_or_none():
         return {"seeded": 0}

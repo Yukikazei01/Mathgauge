@@ -15,6 +15,8 @@ from app.models.entities import Misconception
 
 @dataclass
 class MisconceptionHit:
+    """A catalog misconception that scored above the similarity threshold."""
+
     code: str
     label: str
     similarity: float
@@ -23,6 +25,7 @@ class MisconceptionHit:
 
 
 def _tokens(text: str) -> set[str]:
+    """Return a unique token set used for lexical overlap scoring."""
     return set(re.findall(r"[a-zA-ZÀ-ÿ0-9/\.\-]+", text.lower()))
 
 
@@ -60,6 +63,7 @@ async def match_misconceptions(
     top_k: int = 3,
     explanation_embedding: list[float] | None = None,
 ) -> list[MisconceptionHit]:
+    """Rank topic misconceptions by embedding similarity (plus lexical boost in heuristic mode)."""
     settings = get_settings()
     emb = explanation_embedding or embed_text(explanation)
     # Heuristic embeddings need a softer gate; transformers/SBERT can stay stricter.
@@ -98,8 +102,5 @@ async def match_misconceptions(
 
 
 def ensure_misconception_embedding(text_blob: str) -> list[float]:
-    return embed_text(text_blob)
-
-
-def ensure_misconception_embedding(text_blob: str) -> list[float]:
+    """Build a 768-d embedding for a misconception catalog entry at seed time."""
     return embed_text(text_blob)

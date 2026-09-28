@@ -1,3 +1,5 @@
+/** Typed client for the MathGauge FastAPI (`/api/v1`) endpoints. */
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8756/api/v1";
 
 export type Topic = {
@@ -73,6 +75,7 @@ export type Diagnostic = {
   teacher_summary: string;
 };
 
+/** Perform a JSON fetch against the API and surface error detail when present. */
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
@@ -88,18 +91,24 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       const body = await res.json();
       detail = body.detail || body.error || detail;
     } catch {
-      /* ignore */
+      /* ignore non-JSON error bodies */
     }
     throw new Error(detail);
   }
   return res.json() as Promise<T>;
 }
 
+/** Convenience wrappers for each MathGauge REST resource used by the UI. */
 export const api = {
+  /** Health check for connectivity / AI / DB mode. */
   health: () => request<{ status: string; ai_mode: string; database: string }>("/health"),
+  /** Curriculum topics. */
   topics: () => request<Topic[]>("/topics"),
+  /** Public assessment items (no expected answers). */
   items: () => request<AssessmentItem[]>("/items"),
+  /** Registered learners. */
   learners: () => request<Learner[]>("/learners"),
+  /** Create a learner roster entry. */
   createLearner: (body: {
     display_name: string;
     grade_level: number;
@@ -110,6 +119,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  /** Submit dual-input answer + explanation for diagnosis. */
   submit: (body: {
     learner_id: string;
     item_id: string;
@@ -120,9 +130,12 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  /** List submissions, optionally scoped to one learner. */
   submissions: (learnerId?: string) =>
     request<Submission[]>(`/submissions${learnerId ? `?learner_id=${learnerId}` : ""}`),
+  /** Teacher diagnostic summary for one learner. */
   diagnostic: (learnerId: string) => request<Diagnostic>(`/learners/${learnerId}/diagnostic`),
+  /** Topic competency profiles for one learner. */
   profiles: (learnerId: string) =>
     request<CompetencyProfile[]>(`/learners/${learnerId}/profiles`),
 };
