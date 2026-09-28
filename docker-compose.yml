@@ -26,11 +26,21 @@ services:
       REASONING_MODEL_NAME: xlm-roberta-base
       EMBEDDING_MODEL_NAME: paraphrase-multilingual-mpnet-base-v2
       MISCONCEPTION_SIMILARITY_THRESHOLD: "0.70"
+      CORS_ORIGINS: http://localhost:3847,http://127.0.0.1:3847,http://localhost:3000
     ports:
       - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
+
+  web:
+    build: ./frontend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
+    ports:
+      - "3847:3000"
+    depends_on:
+      - api
 
 volumes:
   pgdata:

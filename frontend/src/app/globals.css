@@ -1,0 +1,81 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --mg-bg: #eef3f1;
+  --mg-surface: #f7faf8;
+  --mg-ink: #123338;
+  --mg-muted: #5b6f72;
+  --mg-line: #9bb8b4;
+  --mg-accent: #1f6f70;
+  --mg-accent-deep: #0f3d3e;
+  --mg-warn: #b45309;
+  --background: var(--mg-bg);
+  --foreground: var(--mg-ink);
+  --primary: var(--mg-accent-deep);
+  --primary-foreground: #f7faf8;
+  --secondary: #d9e8e4;
+  --secondary-foreground: var(--mg-ink);
+  --muted: #e2ece9;
+  --muted-foreground: var(--mg-muted);
+  --accent: #d9e8e4;
+  --accent-foreground: var(--mg-ink);
+  --destructive: oklch(0.55 0.2 25);
+  --border: var(--mg-line);
+  --input: var(--mg-line);
+  --ring: var(--mg-accent);
+  --radius: 0.5rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: var(--font-body);
+  --font-heading: var(--font-display);
+  --radius-sm: calc(var(--radius) * 0.7);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) * 1.2);
+}
+
+body {
+  font-family: var(--font-body), "Segoe UI", sans-serif;
+  background:
+    radial-gradient(ellipse 70% 45% at 0% 0%, rgba(31, 111, 112, 0.12), transparent 55%),
+    radial-gradient(ellipse 50% 35% at 100% 10%, rgba(18, 51, 56, 0.06), transparent 50%),
+    var(--mg-bg);
+  color: var(--mg-ink);
+}
+
+.font-display {
+  font-family: var(--font-display), Georgia, serif;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-rise {
+  animation: rise-in 0.55s ease-out both;
+}

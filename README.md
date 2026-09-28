@@ -4,12 +4,22 @@ AI-assisted diagnostic assessment for Philippine public elementary learners (Gra
 
 See [PROJECT_CONTEXT.md](./PROJECT_CONTEXT.md) for architecture, entities, and stack.
 
-## Current slice: competency / diagnostic decision support
+## Current slice: Next.js student assessment UI
 
-- `app/services/competency_engine.py` — topic bands from past N responses:
-  - **Mastered:** num correct ≥ 80% AND avg reasoning ≥ 1.5
-  - **Developing:** num correct ≥ 60% OR avg reasoning ≥ 1.0
-  - **Remedial:** below thresholds or recurring misconception flags
-- Misconception → pedagogical action map for teacher recommendations
-- `GET /api/v1/teachers/dashboard/{student_id}` — structured diagnostic JSON  
-  (`student_id` = Name/LRN string stored as `student_name` at join)
+- Next.js App Router + Tailwind + shadcn/ui in `frontend/`
+- `/join` — room code + Name/LRN
+- `/student/assess/[item_id]` — MATATAG prompt, dual-input form, character counter, EN/FIL/Taglish hints, submit to `POST /api/v1/assessments/submit`
+
+```bash
+# API
+cd backend && source .venv/bin/activate
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+
+# Web
+cd frontend
+npm install
+npm run dev
+# http://127.0.0.1:3847
+```
+
+Or: `docker compose up --build`

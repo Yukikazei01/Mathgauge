@@ -32,6 +32,16 @@ class Settings(BaseSettings):
     # Recurring misconception flag threshold (count within the window).
     recurring_misconception_min_count: int = 2
 
+    # Comma-separated browser origins allowed to call the API.
+    cors_origins: str = (
+        "http://localhost:3847,http://127.0.0.1:3847,http://localhost:3000,http://127.0.0.1:3000"
+    )
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        """Parse CORS origins into a clean list."""
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
 
 @lru_cache
 def get_settings() -> Settings:
