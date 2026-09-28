@@ -4,17 +4,12 @@ AI-assisted diagnostic assessment for Philippine public elementary learners (Gra
 
 See [PROJECT_CONTEXT.md](./PROJECT_CONTEXT.md) for architecture, entities, and stack.
 
-## Current slice: AI logic tier
+## Current slice: competency / diagnostic decision support
 
-- `app/services/ai_engine.py`
-  - `ReasoningClassifier` (singleton) — HuggingFace `xlm-roberta-base` → 0/1/2
-  - `MisconceptionMatcher` — `paraphrase-multilingual-mpnet-base-v2` 768-d embeddings + pgvector cosine distance (`<=>`), tag if similarity > 0.70
-- `POST /api/v1/assessments/submit` — single flow: numerical + reasoning + misconception
-- `POST /api/v1/quizzes/submit` — aliases the same pipeline
-
-Default `AI_MODE=heuristic` boots without downloading torch/HF weights. For production models:
-
-```bash
-pip install -r backend/requirements-ai.txt
-# set AI_MODE=transformers
-```
+- `app/services/competency_engine.py` — topic bands from past N responses:
+  - **Mastered:** num correct ≥ 80% AND avg reasoning ≥ 1.5
+  - **Developing:** num correct ≥ 60% OR avg reasoning ≥ 1.0
+  - **Remedial:** below thresholds or recurring misconception flags
+- Misconception → pedagogical action map for teacher recommendations
+- `GET /api/v1/teachers/dashboard/{student_id}` — structured diagnostic JSON  
+  (`student_id` = Name/LRN string stored as `student_name` at join)

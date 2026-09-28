@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     # Cosine similarity floor for misconception tagging (distance = 1 - similarity).
     misconception_similarity_threshold: float = 0.70
 
+    # Competency engine: look back over the most recent N responses per learner.
+    competency_window_n: int = 20
+    # Recurring misconception flag threshold (count within the window).
+    recurring_misconception_min_count: int = 2
+
 
 @lru_cache
 def get_settings() -> Settings:
