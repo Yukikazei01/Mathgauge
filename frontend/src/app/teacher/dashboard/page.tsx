@@ -59,6 +59,8 @@ export default function TeacherDashboardPage() {
   const [detail, setDetail] = useState<StudentDiagnostic | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
+  // Delay chart mount until after CSS grid layout so ResponsiveContainer gets non-zero width.
+  const [chartsReady, setChartsReady] = useState(false);
 
   // Load class-wide competency aggregates for charts + roster.
   useEffect(() => {
@@ -66,6 +68,7 @@ export default function TeacherDashboardPage() {
     (async () => {
       setLoading(true);
       setError(null);
+      setChartsReady(false);
       try {
         const data = await api.classDashboard();
         if (!cancelled) setSummary(data);
@@ -81,6 +84,26 @@ export default function TeacherDashboardPage() {
       cancelled = true;
     };
   }, []);
+
+  // Two rAFs: wait for paint after summary so Recharts Pie/Bar measure correctly in the grid.
+  useEffect(() => {
+    if (!summary) {
+      setChartsReady(false);
+      return;
+    }
+    let cancelled = false;
+    let innerId = 0;
+    const outerId = requestAnimationFrame(() => {
+      innerId = requestAnimationFrame(() => {
+        if (!cancelled) setChartsReady(true);
+      });
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(outerId);
+      if (innerId) cancelAnimationFrame(innerId);
+    };
+  }, [summary]);
 
   // Fetch learner drill-down when a roster row is selected.
   useEffect(() => {
@@ -169,16 +192,19 @@ export default function TeacherDashboardPage() {
           </div>
 
           <div className="grid gap-10 lg:grid-cols-2">
-            <div>
+            {/* min-w-0 keeps ResponsiveContainer from measuring 0 width in CSS grid. */}
+            <div className="min-w-0">
               <h2 className="font-display text-xl font-semibold">Topic competency breakdown</h2>
               <p className="mt-1 text-sm text-[var(--mg-muted)]">
                 Learner counts by Mastered / Developing / Remedial per MATATAG topic.
               </p>
               {topicChartData.length === 0 ? (
                 <p className="mt-6 text-sm text-[var(--mg-muted)]">No topic profiles yet.</p>
+              ) : !chartsReady ? (
+                <p className="mt-6 text-sm text-[var(--mg-muted)]">Preparing topic chart…</p>
               ) : (
-                <div className="mt-4 h-80 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
+                <div className="mt-4 h-80 w-full min-w-0">
+                  <ResponsiveContainer width="100%" height={320} minWidth={0}>
                     <BarChart data={topicChartData} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(18,51,56,0.12)" />
                       <XAxis dataKey="topic" tick={{ fill: "#123338", fontSize: 11 }} />
@@ -191,25 +217,33 @@ export default function TeacherDashboardPage() {
                         }}
                       />
                       <Legend />
-                      <Bar dataKey="Mastered" stackId="a" fill={BAND_COLORS.Mastered} />
-                      <Bar dataKey="Developing" stackId="a" fill={BAND_COLORS.Developing} />
-                      <Bar dataKey="Remedial" stackId="a" fill={BAND_COLORS.Remedial} radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="Mastered" stackId="a" fill={BAND_COLORS.Mastered} isAnimationActive={false} />
+                      <Bar dataKey="Developing" stackId="a" fill={BAND_COLORS.Developing} isAnimationActive={false} />
+                      <Bar
+                        dataKey="Remedial"
+                        stackId="a"
+                        fill={BAND_COLORS.Remedial}
+                        radius={[4, 4, 0, 0]}
+                        isAnimationActive={false}
+                      />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               )}
             </div>
 
-            <div>
+            <div className="min-w-0">
               <h2 className="font-display text-xl font-semibold">Misconception frequency</h2>
               <p className="mt-1 text-sm text-[var(--mg-muted)]">
                 How often each flagged misconception code appears across the class.
               </p>
               {misconceptionChartData.length === 0 ? (
                 <p className="mt-6 text-sm text-[var(--mg-muted)]">No misconception tags yet.</p>
+              ) : !chartsReady ? (
+                <p className="mt-6 text-sm text-[var(--mg-muted)]">Preparing misconception chart…</p>
               ) : (
-                <div className="mt-4 h-80 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
+                <div className="mt-4 h-80 w-full min-w-0">
+                  <ResponsiveContainer width="100%" height={320} minWidth={0}>
                     <PieChart>
                       <Pie
                         data={misconceptionChartData}
@@ -218,6 +252,7 @@ export default function TeacherDashboardPage() {
                         cx="50%"
                         cy="50%"
                         outerRadius={100}
+                        isAnimationActive={false}
                         label={({ name, percent }) =>
                           `${name} (${((percent ?? 0) * 100).toFixed(0)}%)`
                         }
