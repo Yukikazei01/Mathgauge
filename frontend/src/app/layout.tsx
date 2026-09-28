@@ -28,16 +28,24 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className={`${display.variable} ${body.variable} min-h-screen antialiased`}>
         <div className="min-h-screen bg-[var(--mg-bg)] text-[var(--mg-ink)]">
           <header className="border-b border-[var(--mg-line)]/60 bg-[var(--mg-surface)]/90 backdrop-blur-sm">
-            <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4 sm:px-6">
+            <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
               <Link href="/" className="font-display text-xl font-semibold tracking-tight">
                 MathGauge
               </Link>
-              <span className="text-xs font-medium uppercase tracking-[0.18em] text-[var(--mg-muted)]">
-                Grades 4–6
-              </span>
+              <nav className="flex items-center gap-1 text-sm font-medium sm:gap-2">
+                <Link href="/join" className="rounded-md px-3 py-2 hover:bg-[var(--mg-accent)]/10">
+                  Join
+                </Link>
+                <Link
+                  href="/teacher/dashboard"
+                  className="rounded-md px-3 py-2 hover:bg-[var(--mg-accent)]/10"
+                >
+                  Teacher
+                </Link>
+              </nav>
             </div>
           </header>
-          <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">{children}</main>
+          <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">{children}</main>
         </div>
       </body>
     </html>

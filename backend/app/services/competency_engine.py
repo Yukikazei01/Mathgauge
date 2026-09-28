@@ -16,6 +16,7 @@ from sqlalchemy.orm import selectinload
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.models.assessment_response import AssessmentResponse
+from app.models.misconception import Misconception
 
 # Map persisted reasoning labels back to numeric scores (0 / 1 / 2).
 REASONING_SCORE_BY_LABEL: dict[str, int] = {
@@ -69,6 +70,19 @@ class TopicCompetencyStats:
 
 
 @dataclass
+class FlaggedExplanationExcerpt:
+    """Student explanation snippet tagged with a misconception (if any)."""
+
+    response_id: str
+    topic: str
+    explanation: str
+    reasoning_label: str | None
+    misconception_code: str | None
+    misconception_description: str | None
+    is_num_correct: bool
+
+
+@dataclass
 class StudentDiagnosticProfile:
     """Structured diagnostic decision-support payload for the teacher dashboard."""
 
@@ -77,6 +91,48 @@ class StudentDiagnosticProfile:
     total_responses_in_window: int
     topics: list[TopicCompetencyStats]
     priority_topics: list[str]
+    teacher_summary: str
+    flagged_excerpts: list[FlaggedExplanationExcerpt] = field(default_factory=list)
+
+
+@dataclass
+class ClassStudentSummary:
+    """Compact learner row for the class dashboard roster."""
+
+    student_id: str
+    response_count: int
+    dominant_level: str
+    priority_topics: list[str]
+
+
+@dataclass
+class ClassTopicBreakdown:
+    """Counts of competency bands for one topic across the class."""
+
+    topic: str
+    mastered: int = 0
+    developing: int = 0
+    remedial: int = 0
+
+
+@dataclass
+class ClassMisconceptionFrequency:
+    """How often a misconception code appears in recent class responses."""
+
+    code: str
+    description: str
+    count: int
+
+
+@dataclass
+class ClassDashboardProfile:
+    """Class-wide competency summary for teacher decision support."""
+
+    window_n: int
+    student_count: int
+    students: list[ClassStudentSummary]
+    topic_breakdown: list[ClassTopicBreakdown]
+    misconception_frequency: list[ClassMisconceptionFrequency]
     teacher_summary: str
 
 
@@ -242,11 +298,147 @@ async def build_student_diagnostic(
             "Continue spaced practice and require written English justifications."
         )
 
+    # Prefer misconception-tagged explanations for the drill-down modal; fall back to recent.
+    flagged: list[FlaggedExplanationExcerpt] = []
+    for row in responses:
+        if row.misconception is None and len(flagged) >= 8:
+            continue
+        if row.misconception is None and any(r.misconception is not None for r in responses):
+            # Skip untagged rows while tagged ones are available.
+            continue
+        flagged.append(
+            FlaggedExplanationExcerpt(
+                response_id=row.id,
+                topic=row.item.topic if row.item is not None else "Unknown",
+                explanation=row.student_explanation,
+                reasoning_label=row.reasoning_label,
+                misconception_code=row.misconception.code if row.misconception else None,
+                misconception_description=row.misconception.description if row.misconception else None,
+                is_num_correct=row.is_num_correct,
+            )
+        )
+        if len(flagged) >= 8:
+            break
+    if not flagged:
+        for row in responses[:5]:
+            flagged.append(
+                FlaggedExplanationExcerpt(
+                    response_id=row.id,
+                    topic=row.item.topic if row.item is not None else "Unknown",
+                    explanation=row.student_explanation,
+                    reasoning_label=row.reasoning_label,
+                    misconception_code=None,
+                    misconception_description=None,
+                    is_num_correct=row.is_num_correct,
+                )
+            )
+
     return StudentDiagnosticProfile(
         student_id=learner_key,
         window_n=window_n,
         total_responses_in_window=len(responses),
         topics=topic_stats,
         priority_topics=priority,
+        teacher_summary=summary,
+        flagged_excerpts=flagged,
+    )
+
+
+def _dominant_level(topics: list[TopicCompetencyStats]) -> str:
+    """Pick the most urgent competency band across a learner's topics."""
+    if any(t.competency_level == "Remedial" for t in topics):
+        return "Remedial"
+    if any(t.competency_level == "Developing" for t in topics):
+        return "Developing"
+    return "Mastered"
+
+
+async def build_class_dashboard(session: AsyncSession) -> ClassDashboardProfile:
+    """Aggregate class-wide topic bands and misconception frequencies for the teacher summary view."""
+    settings = get_settings()
+    window_n = settings.competency_window_n
+
+    names_result = await session.execute(
+        select(AssessmentResponse.student_name)
+        .distinct()
+        .order_by(AssessmentResponse.student_name.asc())
+    )
+    student_names = [row[0] for row in names_result.all()]
+
+    students: list[ClassStudentSummary] = []
+    topic_band_counts: dict[str, Counter[str]] = defaultdict(Counter)
+    misconception_counter: Counter[str] = Counter()
+    misconception_descriptions: dict[str, str] = {}
+
+    for name in student_names:
+        try:
+            profile = await build_student_diagnostic(session, name)
+        except AppError:
+            continue
+        students.append(
+            ClassStudentSummary(
+                student_id=profile.student_id,
+                response_count=profile.total_responses_in_window,
+                dominant_level=_dominant_level(profile.topics),
+                priority_topics=profile.priority_topics,
+            )
+        )
+        for topic in profile.topics:
+            topic_band_counts[topic.topic][topic.competency_level] += 1
+            for code in topic.misconception_codes:
+                misconception_counter[code] += 1
+
+        # Pull descriptions from this learner's flagged excerpts when available.
+        for excerpt in profile.flagged_excerpts:
+            if excerpt.misconception_code and excerpt.misconception_description:
+                misconception_descriptions[excerpt.misconception_code] = excerpt.misconception_description
+
+    # Fill any missing misconception descriptions from the catalog.
+    if misconception_counter:
+        misc_rows = await session.execute(
+            select(Misconception).where(Misconception.code.in_(list(misconception_counter.keys())))
+        )
+        for misc in misc_rows.scalars().all():
+            misconception_descriptions.setdefault(misc.code, misc.description)
+
+    topic_breakdown = [
+        ClassTopicBreakdown(
+            topic=topic,
+            mastered=counts.get("Mastered", 0),
+            developing=counts.get("Developing", 0),
+            remedial=counts.get("Remedial", 0),
+        )
+        for topic, counts in sorted(topic_band_counts.items(), key=lambda kv: kv[0])
+    ]
+
+    misconception_frequency = [
+        ClassMisconceptionFrequency(
+            code=code,
+            description=misconception_descriptions.get(code, "Flagged mathematical misconception."),
+            count=count,
+        )
+        for code, count in misconception_counter.most_common()
+    ]
+
+    remedial_learners = sum(1 for s in students if s.dominant_level == "Remedial")
+    if not students:
+        summary = "No learner submissions yet. Open a quiz room and collect dual-input responses."
+    elif remedial_learners:
+        summary = (
+            f"{remedial_learners} of {len(students)} learners need Remedial support. "
+            "Prioritize topics with the highest Remedial counts and apply mapped pedagogical actions."
+        )
+    else:
+        summary = (
+            f"Class of {len(students)} learners is mostly Developing/Mastered. "
+            "Keep requiring English written justifications and monitor emerging misconception tags."
+        )
+
+    return ClassDashboardProfile(
+        window_n=window_n,
+        student_count=len(students),
+        students=students,
+        topic_breakdown=topic_breakdown,
+        misconception_frequency=misconception_frequency,
         teacher_summary=summary,
     )
