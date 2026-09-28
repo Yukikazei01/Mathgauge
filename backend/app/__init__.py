@@ -1,0 +1,1 @@
+"""MathGauge FastAPI application package."""

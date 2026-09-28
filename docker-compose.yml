@@ -1,0 +1,42 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: mathgauge
+      POSTGRES_PASSWORD: mathgauge
+      POSTGRES_DB: mathgauge
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/init-pgvector.sql:/docker-entrypoint-initdb.d/init-pgvector.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mathgauge -d mathgauge"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+asyncpg://mathgauge:mathgauge@db:5432/mathgauge
+      AI_MODE: heuristic
+      CORS_ORIGINS: http://localhost:3847,http://127.0.0.1:3847,http://localhost:3000
+      DEBUG: "false"
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build: ./frontend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
+    ports:
+      - "3847:3000"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:

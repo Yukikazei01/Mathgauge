@@ -1,0 +1,17 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+sqlalchemy[asyncio]>=2.0.36
+asyncpg>=0.30.0
+aiosqlite>=0.20.0
+pydantic>=2.10.0
+pydantic-settings>=2.6.0
+python-multipart>=0.0.17
+httpx>=0.28.0
+numpy>=2.1.0
+greenlet>=3.1.0
+python-dotenv>=1.0.0
+# Optional production AI stack (large downloads):
+# sentence-transformers>=3.3.0
+# transformers>=4.46.0
+# torch>=2.5.0
+# pgvector>=0.3.6
