@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -24,7 +24,7 @@ export default function TeacherPage() {
   const [diagnostic, setDiagnostic] = useState<Diagnostic | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [pending, startTransition] = useTransition();
+  const [refreshing, setRefreshing] = useState(false);
 
   // Load learner roster for the selector
   useEffect(() => {
@@ -47,22 +47,25 @@ export default function TeacherPage() {
   }, []);
 
   /** Fetch the teacher diagnostic payload for the selected learner. */
-  function loadDiagnostic() {
-    if (!learnerId) return;
+  async function loadDiagnostic() {
+    if (!learnerId || refreshing) return;
     setError(null);
-    startTransition(async () => {
-      try {
-        const data = await api.diagnostic(learnerId);
-        setDiagnostic(data);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to load diagnostic");
-      }
-    });
+    setRefreshing(true);
+    try {
+      const data = await api.diagnostic(learnerId);
+      setDiagnostic(data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load diagnostic");
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   // Auto-refresh when the selected learner changes
   useEffect(() => {
-    if (learnerId) loadDiagnostic();
+    if (learnerId) {
+      void loadDiagnostic();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [learnerId]);
 
@@ -105,8 +108,14 @@ export default function TeacherPage() {
             ))}
           </select>
         </div>
-        <Button type="button" onClick={loadDiagnostic} disabled={pending} variant="secondary">
-          {pending ? "Refreshing…" : "Refresh diagnostic"}
+        <Button
+          id="refresh-diagnostic"
+          type="button"
+          onClick={() => void loadDiagnostic()}
+          disabled={refreshing}
+          variant="secondary"
+        >
+          {refreshing ? "Refreshing…" : "Refresh diagnostic"}
         </Button>
       </div>
 

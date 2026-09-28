@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, type AssessmentItem, type Learner, type Submission } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
@@ -20,7 +20,8 @@ export default function AssessPage() {
   const [result, setResult] = useState<Submission | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [pending, startTransition] = useTransition();
+  // Explicit flag — do not wrap async submit in startTransition (pending ends at first await).
+  const [submitting, setSubmitting] = useState(false);
 
   // Fetch roster + item bank once on mount
   useEffect(() => {
@@ -48,22 +49,24 @@ export default function AssessPage() {
   const selectedItem = useMemo(() => items.find((i) => i.id === itemId), [items, itemId]);
 
   /** POST dual-input submission and store the diagnostic response. */
-  function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     setError(null);
-    startTransition(async () => {
-      try {
-        const submission = await api.submit({
-          learner_id: learnerId,
-          item_id: itemId,
-          numerical_answer: numerical,
-          explanation_text: explanation,
-        });
-        setResult(submission);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Submission failed");
-      }
-    });
+    setSubmitting(true);
+    try {
+      const submission = await api.submit({
+        learner_id: learnerId,
+        item_id: itemId,
+        numerical_answer: numerical,
+        explanation_text: explanation,
+      });
+      setResult(submission);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Submission failed");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   if (loading) {
@@ -164,8 +167,8 @@ export default function AssessPage() {
           />
         </div>
 
-        <Button type="submit" disabled={pending} size="lg">
-          {pending ? "Evaluating…" : "Submit dual input"}
+        <Button id="submit-assessment" type="submit" disabled={submitting} size="lg">
+          {submitting ? "Evaluating…" : "Submit dual input"}
         </Button>
       </form>
 
