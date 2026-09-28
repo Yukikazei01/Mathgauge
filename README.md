@@ -66,6 +66,11 @@ docker compose up --build
 3. **Misconceptions** — embed explanation → cosine similarity against catalog (threshold configurable).
 4. **Competency profile** — rolling averages per learner × topic with teacher recommendations.
 
+## Code conventions
+
+- Every function has an inline docstring / comment describing its role.
+- Prefer module separation (routers, services, models, schemas, ai) — no monolithic single files.
+
 ## Seed data
 
 On first boot the API seeds topics (fractions, decimals, mult/div, area/perimeter), assessment items, misconception phrases, and three demo learners.
