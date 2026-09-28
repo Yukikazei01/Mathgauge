@@ -1,10 +1,14 @@
 .DS_Store
 .env
+.env.*
 *.pyc
 __pycache__/
 .venv/
+venv/
 node_modules/
 .next/
 *.db
 .pytest_cache/
+.mypy_cache/
 dist/
+*.egg-info/
