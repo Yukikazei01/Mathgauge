@@ -22,6 +22,10 @@ services:
       DATABASE_URL: postgresql+asyncpg://mathgauge:mathgauge@db:5432/mathgauge
       APP_NAME: MathGauge
       DEBUG: "false"
+      AI_MODE: heuristic
+      REASONING_MODEL_NAME: xlm-roberta-base
+      EMBEDDING_MODEL_NAME: paraphrase-multilingual-mpnet-base-v2
+      MISCONCEPTION_SIMILARITY_THRESHOLD: "0.70"
     ports:
       - "8000:8000"
     depends_on:

@@ -20,6 +20,13 @@ class Settings(BaseSettings):
     # Absolute tolerance for floating-point numerical comparison.
     numerical_abs_tolerance: float = 0.01
 
+    # AI tier: "heuristic" boots without downloading weights; "transformers" loads HF/SBERT.
+    ai_mode: str = "heuristic"
+    reasoning_model_name: str = "xlm-roberta-base"
+    embedding_model_name: str = "paraphrase-multilingual-mpnet-base-v2"
+    # Cosine similarity floor for misconception tagging (distance = 1 - similarity).
+    misconception_similarity_threshold: float = 0.70
+
 
 @lru_cache
 def get_settings() -> Settings:

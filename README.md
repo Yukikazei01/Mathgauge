@@ -4,18 +4,17 @@ AI-assisted diagnostic assessment for Philippine public elementary learners (Gra
 
 See [PROJECT_CONTEXT.md](./PROJECT_CONTEXT.md) for architecture, entities, and stack.
 
-## Current slice: quiz APIs + numerical engine
+## Current slice: AI logic tier
 
-Schemas, services, and endpoints:
+- `app/services/ai_engine.py`
+  - `ReasoningClassifier` (singleton) — HuggingFace `xlm-roberta-base` → 0/1/2
+  - `MisconceptionMatcher` — `paraphrase-multilingual-mpnet-base-v2` 768-d embeddings + pgvector cosine distance (`<=>`), tag if similarity > 0.70
+- `POST /api/v1/assessments/submit` — single flow: numerical + reasoning + misconception
+- `POST /api/v1/quizzes/submit` — aliases the same pipeline
 
-- `POST /api/v1/quizzes/create?teacher_id=...` — create room, auto-pull N items, return `session_code`
-- `GET /api/v1/quizzes/join/{session_code}` — public join (prompts only; no keys)
-- `POST /api/v1/quizzes/submit` — English check + numerical verify (±0.01 / fraction equivalence) + save
+Default `AI_MODE=heuristic` boots without downloading torch/HF weights. For production models:
 
 ```bash
-docker compose up --build
-# Docs: http://localhost:8000/docs
-# Health: http://localhost:8000/health
+pip install -r backend/requirements-ai.txt
+# set AI_MODE=transformers
 ```
-
-Demo teacher email (seeded on boot): `teacher@mathgauge.local` — use its `users.id` as `teacher_id` until auth is added.

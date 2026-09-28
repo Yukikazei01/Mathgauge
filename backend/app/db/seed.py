@@ -1,4 +1,4 @@
-"""Demo teacher + MATATAG sample items so quiz create/join can be exercised."""
+"""Demo teacher, MATATAG items, and misconception prototypes with embeddings."""
 
 from __future__ import annotations
 
@@ -6,7 +6,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.item import Item
+from app.models.misconception import Misconception
 from app.models.user import User, UserRole
+from app.services.ai_engine import get_misconception_matcher
 
 DEMO_TEACHER_EMAIL = "teacher@mathgauge.local"
 
@@ -62,9 +64,54 @@ DEMO_ITEMS: list[dict[str, object]] = [
     },
 ]
 
+# `prototype_text` is embedded into Vector(768) at seed time.
+DEMO_MISCONCEPTIONS: list[dict[str, str]] = [
+    {
+        "code": "FRAC-ADD-DENOMS",
+        "topic": "Fraction Operations",
+        "description": "Adds numerators and denominators separately (a/b + c/d = (a+c)/(b+d)).",
+        "prototype_text": (
+            "I added the numerators and the denominators separately so one fourth plus "
+            "two fourths became three eighths."
+        ),
+    },
+    {
+        "code": "FRAC-NO-COMMON-DEN",
+        "topic": "Fraction Operations",
+        "description": "Adds unlike fractions without finding a common denominator.",
+        "prototype_text": (
+            "I added two thirds and one sixth directly without finding a common denominator."
+        ),
+    },
+    {
+        "code": "DEC-LONGER-LARGER",
+        "topic": "Decimal Place Value",
+        "description": "Assumes more digits after the decimal mean a larger value.",
+        "prototype_text": (
+            "I chose 0.45 because it has more numbers after the decimal point than 0.5."
+        ),
+    },
+    {
+        "code": "MULT-ADD-CONFUSION",
+        "topic": "Multi-digit Multiplication",
+        "description": "Adds equal groups instead of multiplying.",
+        "prototype_text": (
+            "I added 24 and 12 instead of multiplying to find the total number of crayons."
+        ),
+    },
+    {
+        "code": "AREA-PERIM-SWAP",
+        "topic": "Area and Perimeter",
+        "description": "Computes perimeter when asked for area (or vice versa).",
+        "prototype_text": (
+            "I added all the sides of the rectangle because I thought that was the area."
+        ),
+    },
+]
+
 
 async def seed_demo_data(session: AsyncSession) -> dict[str, int | str]:
-    """Insert a demo teacher and sample items when the database is empty."""
+    """Insert a demo teacher, sample items, and misconception prototypes when empty."""
     existing_teacher = await session.scalar(select(User).where(User.email == DEMO_TEACHER_EMAIL))
     if existing_teacher is None:
         teacher = User(
@@ -87,4 +134,25 @@ async def seed_demo_data(session: AsyncSession) -> dict[str, int | str]:
             items_added += 1
         await session.flush()
 
-    return {"teacher_id": teacher_id, "items_added": items_added}
+    existing_misc = await session.scalar(select(Misconception.id).limit(1))
+    misconceptions_added = 0
+    if existing_misc is None:
+        matcher = get_misconception_matcher()
+        for raw in DEMO_MISCONCEPTIONS:
+            embedding = matcher.embed(raw["prototype_text"])
+            session.add(
+                Misconception(
+                    code=raw["code"],
+                    topic=raw["topic"],
+                    description=raw["description"],
+                    prototype_embedding=embedding,
+                )
+            )
+            misconceptions_added += 1
+        await session.flush()
+
+    return {
+        "teacher_id": teacher_id,
+        "items_added": items_added,
+        "misconceptions_added": misconceptions_added,
+    }

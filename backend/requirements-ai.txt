@@ -1,0 +1,4 @@
+# Optional extras for production AI inference (large downloads).
+torch>=2.5.0
+transformers>=4.46.0
+sentence-transformers>=3.3.0

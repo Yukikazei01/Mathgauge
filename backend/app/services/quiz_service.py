@@ -11,7 +11,6 @@ from sqlalchemy.orm import selectinload
 
 from app.core.config import get_settings
 from app.core.errors import AppError
-from app.models.assessment_response import AssessmentResponse
 from app.models.item import Item
 from app.models.quiz_session import QuizSession, QuizSessionItem
 from app.models.user import User
@@ -23,8 +22,6 @@ from app.schemas.quiz import (
     StudentSubmissionCreate,
     StudentSubmissionResponse,
 )
-from app.services.language import validate_english_explanation
-from app.services.numerical_eval import evaluate_numerical
 
 
 def generate_session_code() -> str:
@@ -179,49 +176,7 @@ async def submit_response(
     session: AsyncSession,
     payload: StudentSubmissionCreate,
 ) -> StudentSubmissionResponse:
-    """Validate English explanation, score numerical answer, and persist AssessmentResponse."""
-    language_error = validate_english_explanation(payload.student_explanation)
-    if language_error:
-        raise AppError(422, "validation_error", language_error, "ENGLISH_EXPLANATION_REQUIRED")
+    """Delegate to the unified assessment pipeline (numerical + AI tagging)."""
+    from app.services.assessment_service import evaluate_and_save_submission
 
-    quiz = await session.get(QuizSession, payload.session_id)
-    if quiz is None:
-        raise AppError(404, "not_found", "Quiz session not found.", "SESSION_NOT_FOUND")
-    if not quiz.is_active:
-        raise AppError(410, "gone", "This quiz room is no longer active.", "SESSION_INACTIVE")
-
-    link = await session.scalar(
-        select(QuizSessionItem).where(
-            QuizSessionItem.session_id == quiz.id,
-            QuizSessionItem.item_id == payload.item_id,
-        )
-    )
-    if link is None:
-        raise AppError(
-            400,
-            "invalid_request",
-            "Item is not part of this quiz session.",
-            "ITEM_NOT_IN_SESSION",
-        )
-
-    item = await session.get(Item, payload.item_id)
-    if item is None:
-        raise AppError(404, "not_found", "Assessment item not found.", "ITEM_NOT_FOUND")
-
-    numerical = evaluate_numerical(payload.student_numerical, item.expected_numerical)
-
-    response = AssessmentResponse(
-        session_id=quiz.id,
-        student_name=payload.student_name.strip(),
-        item_id=item.id,
-        student_numerical=payload.student_numerical.strip(),
-        is_num_correct=numerical.is_correct,
-        student_explanation=payload.student_explanation.strip(),
-        reasoning_label=None,  # Filled by reasoning classifier in a later slice.
-        misconception_id=None,  # Filled by pgvector matching in a later slice.
-    )
-    session.add(response)
-    await session.flush()
-    await session.refresh(response)
-
-    return StudentSubmissionResponse.model_validate(response)
+    return await evaluate_and_save_submission(session, payload)
