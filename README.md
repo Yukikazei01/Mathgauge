@@ -92,4 +92,4 @@ python3 -m unittest test_pipeline.py
 
 - Do not commit `mathgauge.db` (gitignored via `*.db`).
 - Assessments cap at **10 questions** per session (`MAX_QUESTIONS_PER_SESSION`).
-- Dual-input assessment: numerical answer **and** a short English explanation are both required.
+- Dual-input assessment: numerical answer **and** a short English explanation are both required (wla pa tagalog support).
