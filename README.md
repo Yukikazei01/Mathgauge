@@ -29,11 +29,12 @@ git checkout cursor/streamlit-adaptive-pipeline-8078
 
 ### 2. Clone
 
-GitHub (placeholder — replace with your fork):
+GitHub:
 
 ```bash
-git clone https://github.com/<you>/mathgauge.git
-cd mathgauge
+git clone https://github.com/Yukikazei01/Mathgauge.git
+cd Mathgauge
+git checkout cursor/streamlit-adaptive-pipeline-8078
 ```
 
 Origin (current source of this checkout):
