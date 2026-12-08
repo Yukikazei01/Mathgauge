@@ -1,21 +1,36 @@
-import Link from "next/link";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { BookOpen, LayoutDashboard } from "lucide-react";
+import { ActionLink, Card, EntryHeader } from "@/components/workspace";
 
-/** Minimal landing pointing students toward the join flow. */
-export default function HomePage() {
+export default function LandingPage() {
   return (
-    <section className="animate-rise space-y-6 py-10">
-      <p className="font-display text-4xl font-semibold tracking-tight text-[var(--mg-ink)] sm:text-5xl">
-        MathGauge
-      </p>
-      <p className="max-w-xl text-base leading-relaxed text-[var(--mg-muted)] sm:text-lg">
-        Dual-input diagnostic assessment for Grades 4–6. Enter a room code to join, then answer
-        with a numerical solution and an English explanation.
-      </p>
-      <Link href="/join" className={cn(buttonVariants({ size: "lg" }))}>
-        Join a quiz room
-      </Link>
-    </section>
+    <>
+      <EntryHeader />
+      <main id="main-content" tabIndex={-1} className="landing">
+        <div className="landing-intro">
+          <p className="scope-label">Grades 5 &amp; 6 · Mathematics</p>
+          <h1>See how learners<br className="landing-break" /> think through math.</h1>
+          <p>MathGauge helps students show their reasoning and teachers decide what to teach next.</p>
+        </div>
+        <div className="entry-grid">
+          <Card className="entry-card entry-card-student">
+            <span className="entry-icon"><BookOpen size={23} aria-hidden="true" /></span>
+            <div>
+              <h2>For students</h2>
+              <p>Start with a participant code, solve math problems, and explain how you got your answers.</p>
+            </div>
+            <ActionLink href="/student/onboarding">Start assessment</ActionLink>
+          </Card>
+          <Card className="entry-card entry-card-teacher">
+            <span className="entry-icon entry-icon-teal"><LayoutDashboard size={23} aria-hidden="true" /></span>
+            <div>
+              <h2>For teachers</h2>
+              <p>Review student responses and see which math topics need more practice.</p>
+            </div>
+            <ActionLink href="/teacher/login" secondary>Teacher sign in</ActionLink>
+          </Card>
+        </div>
+        <p className="landing-note">Demo · Sample data only</p>
+      </main>
+    </>
   );
 }
